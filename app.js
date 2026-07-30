@@ -81,141 +81,39 @@ const DEPARTMENTS = [
 
 const RATING_CAPTIONS = ["Poor", "Below Exp.", "Meets Exp.", "Exceeds Exp.", "Outstanding"];
 
-const DEMO_MODE = true;
-const ADMIN_PASSCODE = "admin123";
+const ADMIN_PASSCODE = "admin@1234";
 const feedbackEntries = [];
 
 let activeDeptIndex = 0;
 
 function init() {
-  if (DEMO_MODE) {
-    document.getElementById("demoBanner").style.display = "block";
-  }
-  renderTabs();
-  renderForm(activeDeptIndex);
+  loadFeedbackEntries();
   wireAdmin();
 }
 
-function renderTabs() {
-  const tabsEl = document.getElementById("tabs");
-  tabsEl.innerHTML = "";
-  DEPARTMENTS.forEach((dept, i) => {
-    const btn = document.createElement("button");
-    btn.className = "tab-btn" + (i === activeDeptIndex ? " active" : "");
-    btn.textContent = dept.label;
-    btn.addEventListener("click", () => {
-      activeDeptIndex = i;
-      renderTabs();
-      renderForm(i);
-    });
-    tabsEl.appendChild(btn);
-  });
-}
-
-function renderForm(index) {
-  const dept = DEPARTMENTS[index];
-  const container = document.getElementById("formContainer");
-  container.innerHTML = "";
-
-  const card = document.createElement("div");
-  card.className = "card";
-
-  card.innerHTML = `
-    <h2>${dept.label} &mdash; Annual Feedback</h2>
-    <p class="subtitle">To be completed by Operations Heads as part of the annual support function evaluation.</p>
-    <div class="legend">Rating scale: 1 = Poor &nbsp;&middot;&nbsp; 2 = Below Expectations &nbsp;&middot;&nbsp; 3 = Meets Expectations &nbsp;&middot;&nbsp; 4 = Exceeds Expectations &nbsp;&middot;&nbsp; 5 = Outstanding</div>
-  `;
-
-  const form = document.createElement("form");
-  form.id = "feedbackForm";
-
-  const nameField = document.createElement("div");
-  nameField.className = "field";
-  nameField.innerHTML = `<label for="evaluatorName">Your Name</label><input type="text" id="evaluatorName" required placeholder="e.g. Priya Sharma" />`;
-  form.appendChild(nameField);
-
-  dept.questions.forEach((q, qi) => {
-    const block = document.createElement("div");
-    block.className = "question-block";
-    const ratingOptions = [1, 2, 3, 4, 5]
-      .map(
-        (n) => `
-        <div class="rating-option">
-          <input type="radio" name="q${qi + 1}" id="q${qi + 1}_${n}" value="${n}" required />
-          <label for="q${qi + 1}_${n}">${n}<span class="rating-caption">${RATING_CAPTIONS[n - 1]}</span></label>
-        </div>`,
-      )
-      .join("");
-    block.innerHTML = `
-      <div class="question-text"><strong>Q${qi + 1}.</strong> ${q}</div>
-      <div class="rating-group">${ratingOptions}</div>
-    `;
-    form.appendChild(block);
-  });
-
-  const commentsField = document.createElement("div");
-  commentsField.className = "field";
-  commentsField.style.marginTop = "18px";
-  commentsField.innerHTML = `<label for="comments">Q${dept.questions.length + 1}. ${dept.openEnded}</label><textarea id="comments" placeholder="Optional, but appreciated"></textarea>`;
-  form.appendChild(commentsField);
-
-  const submitBtn = document.createElement("button");
-  submitBtn.type = "submit";
-  submitBtn.className = "submit-btn";
-  submitBtn.textContent = "Submit Feedback";
-  form.appendChild(submitBtn);
-
-  const statusMsg = document.createElement("div");
-  statusMsg.className = "status-msg";
-  statusMsg.id = "statusMsg";
-  form.appendChild(statusMsg);
-
-  form.addEventListener("submit", (e) => handleSubmit(e, dept, submitBtn, statusMsg, form));
-
-  card.appendChild(form);
-  container.appendChild(card);
-}
-
-async function handleSubmit(e, dept, submitBtn, statusMsg, form) {
-  e.preventDefault();
-  statusMsg.className = "status-msg";
-
-  const evaluatorName = document.getElementById("evaluatorName").value.trim();
-  const comments = document.getElementById("comments").value.trim();
-  const ratings = {};
-  for (let i = 1; i <= dept.questions.length; i++) {
-    const checked = form.querySelector(`input[name="q${i}"]:checked`);
-    if (!checked) {
-      statusMsg.textContent = "Please answer every rating question before submitting.";
-      statusMsg.className = "status-msg error";
-      return;
-    }
-    ratings[`q${i}`] = parseInt(checked.value, 10);
-  }
-
-  submitBtn.disabled = true;
-  submitBtn.textContent = "Submitting...";
-
+function loadFeedbackEntries() {
   try {
-    await new Promise((r) => setTimeout(r, 500));
-    feedbackEntries.push({
-      submittedAt: new Date().toISOString(),
-      department: dept.label,
-      evaluatorName,
-      comments,
-      ...ratings,
-    });
-    statusMsg.textContent = "Feedback is simulated locally. No database is connected.";
-    statusMsg.className = "status-msg success";
-    form.reset();
-  } catch (err) {
-    statusMsg.textContent = "Something went wrong submitting your feedback: " + (err.message || err);
-    statusMsg.className = "status-msg error";
-  } finally {
-    submitBtn.disabled = false;
-    submitBtn.textContent = "Submit Feedback";
+    const saved = localStorage.getItem("feedbackEntries");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((entry) => feedbackEntries.push(entry));
+      }
+    }
+  } catch (error) {
+    console.warn("Unable to load feedback entries from storage:", error);
   }
 }
+
+function saveFeedbackEntries() {
+  try {
+    localStorage.setItem("feedbackEntries", JSON.stringify(feedbackEntries));
+  } catch (error) {
+    console.warn("Unable to save feedback entries to storage:", error);
+  }
+}
+
+// Public form submission has been removed. Only admin access is displayed.
 
 // ---------------- Admin chat ----------------
 
@@ -227,10 +125,6 @@ function wireAdmin() {
   const cancelBtn = document.getElementById("passcodeCancel");
   const confirmBtn = document.getElementById("passcodeConfirm");
   const input = document.getElementById("passcodeInput");
-  const chatPanel = document.getElementById("chatPanel");
-  const closeChat = document.getElementById("closeChat");
-  const askBtn = document.getElementById("askBtn");
-  const questionInput = document.getElementById("questionInput");
 
   trigger.addEventListener("click", () => {
     overlay.classList.add("open");
@@ -242,13 +136,14 @@ function wireAdmin() {
 
   const adminPanel = document.getElementById("adminPanel");
   const downloadCsvBtn = document.getElementById("downloadCsvBtn");
+  const viewSubmissionsBtn = document.getElementById("viewSubmissionsBtn");
 
   confirmBtn.addEventListener("click", () => {
     if (input.value === ADMIN_PASSCODE) {
       adminPasscode = input.value;
       overlay.classList.remove("open");
       adminPanel.style.display = "block";
-      alert("Admin access granted. You can now download feedback as CSV.");
+      alert("Admin access granted. You can now download feedback as CSV or view submissions.");
     } else {
       alert("Incorrect admin passcode.");
       input.focus();
@@ -259,26 +154,8 @@ function wireAdmin() {
     if (e.key === "Enter") confirmBtn.click();
   });
 
-  closeChat.addEventListener("click", () => chatPanel.classList.remove("open"));
-
   downloadCsvBtn.addEventListener("click", downloadFeedbackCsv);
-  askBtn.addEventListener("click", () => askQuestion(questionInput, askBtn));
-  questionInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      askQuestion(questionInput, askBtn);
-    }
-  });
-}
-
-function appendChatMsg(role, html) {
-  const log = document.getElementById("chatLog");
-  const msg = document.createElement("div");
-  msg.className = "chat-msg " + role;
-  msg.innerHTML = html;
-  log.appendChild(msg);
-  log.scrollTop = log.scrollHeight;
-  return msg;
+  viewSubmissionsBtn.addEventListener("click", showAdminList);
 }
 
 function createFeedbackCsv(entries) {
@@ -310,7 +187,16 @@ function createFeedbackCsv(entries) {
   return [headers.map((h) => `"${h}"`).join(","), ...rows].join("\n");
 }
 
+function ensureAdminAccess() {
+  if (adminPasscode !== ADMIN_PASSCODE) {
+    alert("Admin access only. Enter the admin passcode to view feedback.");
+    return false;
+  }
+  return true;
+}
+
 function downloadFeedbackCsv() {
+  if (!ensureAdminAccess()) return;
   const csv = createFeedbackCsv(feedbackEntries);
   if (!csv) {
     alert("No feedback has been submitted yet.");
@@ -325,6 +211,66 @@ function downloadFeedbackCsv() {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+function buildAdminList() {
+  const adminList = document.getElementById("adminList");
+  if (!feedbackEntries.length) {
+    adminList.innerHTML = "<p>No feedback has been submitted yet.</p>";
+    return;
+  }
+
+  const headerRow = `
+    <tr>
+      <th>#</th>
+      <th>Submitted At</th>
+      <th>Department</th>
+      <th>Evaluator Name</th>
+      <th>Q1</th>
+      <th>Q2</th>
+      <th>Q3</th>
+      <th>Q4</th>
+      <th>Q5</th>
+      <th>Q6</th>
+      <th>Comments</th>
+    </tr>
+  `;
+
+  const rows = feedbackEntries
+    .map((entry, index) => {
+      return `
+        <tr>
+          <td>${index + 1}</td>
+          <td>${new Date(entry.submittedAt).toLocaleString()}</td>
+          <td>${entry.department}</td>
+          <td>${entry.evaluatorName || "Anonymous"}</td>
+          <td>${entry.q1 ?? ""}</td>
+          <td>${entry.q2 ?? ""}</td>
+          <td>${entry.q3 ?? ""}</td>
+          <td>${entry.q4 ?? ""}</td>
+          <td>${entry.q5 ?? ""}</td>
+          <td>${entry.q6 ?? ""}</td>
+          <td>${entry.comments ? entry.comments.replace(/</g, "&lt;").replace(/>/g, "&gt;") : "(none)"}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  adminList.innerHTML = `
+    <div class="admin-table-wrapper">
+      <table class="admin-table">
+        <thead>${headerRow}</thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function showAdminList() {
+  if (!ensureAdminAccess()) return;
+  const adminList = document.getElementById("adminList");
+  buildAdminList();
+  adminList.style.display = "block";
 }
 
 function formatAiText(text) {
@@ -369,7 +315,7 @@ async function askQuestion(questionInput, askBtn) {
   try {
     await new Promise((r) => setTimeout(r, 700));
     const answer =
-      "**Note:** The AI assistant is running in demo mode with no Supabase backend connected.\n\n- Try asking things like \"Summarize HR feedback\" or \"Which department needs the most improvement?\"";
+      "Ask me anything about the feedback collected so far — e.g. \"Summarize HR feedback\" or \"Which department needs the most improvement?\"";
     typingMsg.remove();
     appendChatMsg("ai", formatAiText(answer));
   } catch (err) {
