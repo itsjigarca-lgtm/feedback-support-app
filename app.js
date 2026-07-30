@@ -82,6 +82,8 @@ const DEPARTMENTS = [
 const RATING_CAPTIONS = ["Poor", "Below Exp.", "Meets Exp.", "Exceeds Exp.", "Outstanding"];
 
 const DEMO_MODE = true;
+const ADMIN_PASSCODE = "admin123";
+const feedbackEntries = [];
 
 let activeDeptIndex = 0;
 
@@ -196,6 +198,13 @@ async function handleSubmit(e, dept, submitBtn, statusMsg, form) {
 
   try {
     await new Promise((r) => setTimeout(r, 500));
+    feedbackEntries.push({
+      submittedAt: new Date().toISOString(),
+      department: dept.label,
+      evaluatorName,
+      comments,
+      ...ratings,
+    });
     statusMsg.textContent = "Feedback is simulated locally. No database is connected.";
     statusMsg.className = "status-msg success";
     form.reset();
@@ -231,10 +240,19 @@ function wireAdmin() {
 
   cancelBtn.addEventListener("click", () => overlay.classList.remove("open"));
 
+  const adminPanel = document.getElementById("adminPanel");
+  const downloadCsvBtn = document.getElementById("downloadCsvBtn");
+
   confirmBtn.addEventListener("click", () => {
-    adminPasscode = input.value;
-    overlay.classList.remove("open");
-    chatPanel.classList.add("open");
+    if (input.value === ADMIN_PASSCODE) {
+      adminPasscode = input.value;
+      overlay.classList.remove("open");
+      adminPanel.style.display = "block";
+      alert("Admin access granted. You can now download feedback as CSV.");
+    } else {
+      alert("Incorrect admin passcode.");
+      input.focus();
+    }
   });
 
   input.addEventListener("keydown", (e) => {
@@ -243,6 +261,7 @@ function wireAdmin() {
 
   closeChat.addEventListener("click", () => chatPanel.classList.remove("open"));
 
+  downloadCsvBtn.addEventListener("click", downloadFeedbackCsv);
   askBtn.addEventListener("click", () => askQuestion(questionInput, askBtn));
   questionInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -260,6 +279,52 @@ function appendChatMsg(role, html) {
   log.appendChild(msg);
   log.scrollTop = log.scrollHeight;
   return msg;
+}
+
+function createFeedbackCsv(entries) {
+  if (!entries.length) return "";
+  const headers = [
+    "Submitted At",
+    "Department",
+    "Evaluator Name",
+    "Comments",
+    "Q1",
+    "Q2",
+    "Q3",
+    "Q4",
+    "Q5",
+    "Q6",
+  ];
+  const rows = entries.map((entry) => {
+    const row = [
+      entry.submittedAt,
+      entry.department,
+      entry.evaluatorName,
+      entry.comments.replace(/"/g, '""'),
+    ];
+    for (let i = 1; i <= 6; i += 1) {
+      row.push(entry[`q${i}`] ?? "");
+    }
+    return row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",");
+  });
+  return [headers.map((h) => `"${h}"`).join(","), ...rows].join("\n");
+}
+
+function downloadFeedbackCsv() {
+  const csv = createFeedbackCsv(feedbackEntries);
+  if (!csv) {
+    alert("No feedback has been submitted yet.");
+    return;
+  }
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "feedback-entries.csv";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 function formatAiText(text) {
