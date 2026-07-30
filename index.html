@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Annual Support Function Feedback</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div class="topbar">
+  <h1>Annual Support Function Feedback</h1>
+  <p>IT &middot; HR &middot; Talent Acquisition &middot; Business Development &middot; Marketing &middot; Finance</p>
+</div>
+
+<div class="demo-banner" id="demoBanner" style="display:none">
+  Demo mode &mdash; connect Supabase in <code>config.js</code> to go live. Submissions and AI answers below are simulated.
+</div>
+
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div id="formContainer"></div>
+</main>
+
+<button class="admin-trigger" id="adminTrigger" title="Admin">&#9881;</button>
+
+<div class="modal-overlay" id="passcodeOverlay">
+  <div class="modal">
+    <h3>Admin Access</h3>
+    <input type="password" id="passcodeInput" placeholder="Enter admin passcode" autocomplete="off" />
+    <div class="modal-actions">
+      <button class="cancel" id="passcodeCancel">Cancel</button>
+      <button class="confirm" id="passcodeConfirm">Unlock</button>
+    </div>
+  </div>
+</div>
+
+<div class="chat-panel" id="chatPanel">
+  <div class="chat-header">
+    <h3>Ask the Feedback Assistant</h3>
+    <button id="closeChat">&times;</button>
+  </div>
+  <div class="chat-log" id="chatLog">
+    <div class="chat-msg ai"><p>Ask me anything about the feedback collected so far &mdash; e.g. &ldquo;Summarize HR feedback&rdquo; or &ldquo;Which department needs the most improvement?&rdquo;</p></div>
+  </div>
+  <div class="chat-input-row">
+    <textarea id="questionInput" placeholder="Ask a question..." rows="1"></textarea>
+    <button id="askBtn">Ask</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
